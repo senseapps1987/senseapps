@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Access — Learn & Assist</title>
+<style>
+:root{--bg:#fff;--fg:#111;--card:#f1f3f6;--line:#8a94a6;--blue:#0072B2;--orange:#E69F00;--yellow:#F0E442;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141a;--fg:#f4f6f8;--card:#1c232d;--line:#6b7686}}
+:root[data-theme="dark"]{--bg:#10141a;--fg:#f4f6f8;--card:#1c232d;--line:#6b7686}
+:root[data-hc="1"]{--bg:#000;--fg:#fff;--card:#000;--line:#fff}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:calc(18px*var(--fs,1))/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+main{flex:1;overflow-y:auto;padding:16px 16px 24px}
+h1{font-size:1.5em;margin:.2em 0}h2{font-size:1.2em;margin:.8em 0 .3em}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+button,select,input{font:inherit;color:var(--fg)}
+button{min-height:56px;min-width:56px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:10px 16px;cursor:pointer}
+button.p{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:4px solid var(--orange);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+nav{display:flex;border-top:2px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;background:none;font-size:.85em;min-height:64px}
+nav button[aria-selected=true]{background:var(--blue);color:#fff;font-weight:700}
+.cell{display:grid;grid-template-columns:repeat(2,64px);grid-auto-flow:column;grid-template-rows:repeat(3,64px);gap:12px;justify-content:center;margin:10px 0}
+.dot{border-radius:50%;width:64px;height:64px;padding:0;border:3px solid var(--fg);background:transparent;font-weight:700}
+.dot[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.big{font-size:2.2em;text-align:center;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.grid button{display:flex;flex-direction:column;align-items:center;gap:2px}
+.mini{font-family:monospace;font-size:1.1em;line-height:1.1;white-space:pre}
+.banner{border-radius:16px;padding:18px;text-align:center;font-size:1.4em;font-weight:800;border:4px solid var(--line)}
+.banner.ok{background:var(--card)}
+.banner.caution{background:var(--yellow);color:#000;border:6px dashed #000}
+.banner.danger{background:var(--blue);color:#fff;border:8px solid var(--orange);animation:fl .4s steps(2) infinite}
+@keyframes fl{50%{background:var(--orange);color:#000}}
+:root[data-rm="1"] .banner.danger{animation:none}
+video{width:100%;border-radius:12px;max-height:30vh;background:#000}
+#full{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:2.6em;font-weight:800;z-index:9}
+label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+input[type=checkbox]{width:32px;height:32px}
+.sr{position:absolute;left:-9999px}
+</style></head><body>
+<main id="m" tabindex="-1"></main>
+<div id="full" role="dialog" aria-modal="true"></div>
+<div class="sr" id="live" aria-live="polite"></div>
+<nav role="tablist" aria-label="Sections">
+<button role="tab" data-t="braille">⠃ Braille</button><button role="tab" data-t="sign">🤟 Signs</button>
+<button role="tab" data-t="assist">🧭 Assist</button><button role="tab" data-t="set">⚙ Settings</button></nav>
+<script>
+const $=s=>document.querySelector(s),R=document.documentElement;
+let S={speech:true,haptic:true,sound:true,hc:false,rm:false,fs:1,sens:5,tab:'braille'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('acc')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('acc',JSON.stringify(S))}catch(e){}};
+function apply(){R.dataset.hc=S.hc?1:0;R.dataset.rm=S.rm?1:0;R.style.setProperty('--fs',S.fs)}
+const say=t=>{$('#live').textContent=t;if(S.speech&&window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}};
+const buzz=p=>{if(S.haptic&&navigator.vibrate)navigator.vibrate(p)};
+let AC;function beep(f=660,d=.15){if(!S.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=.2;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+// ---------- Braille
+const BR={a:'1',b:'12',c:'14',d:'145',e:'15',f:'124',g:'1245',h:'125',i:'24',j:'245',k:'13',l:'123',m:'134',n:'1345',o:'135',p:'1234',q:'12345',r:'1235',s:'234',t:'2345',u:'136',v:'1236',w:'2456',x:'1346',y:'13456',z:'1356'};
+const mini=d=>[[1,4],[2,5],[3,6]].map(r=>r.map(n=>d.includes(n)?'●':'○').join(' ')).join('\n');
+const feel=d=>{const L=[1,2,3].filter(n=>d.includes(n)).length,R2=[4,5,6].filter(n=>d.includes(n)).length,p=[];
+ for(let i=0;i<L;i++)p.push(90,90);if(L)p.pop();if(L&&R2)p.push(0,500);else if(!L)p.push(0);
+ if(R2){for(let i=0;i<R2;i++)p.push(250,90);p.pop()}return p};
+let sel=new Set(),target=null,score=0;
+function brailleView(){
+ const cur=Object.keys(BR).find(k=>BR[k]===[...sel].sort().join(''));
+ return `<h1>Learn Braille</h1><p>Tap the six dots to build a cell. Left column is dots 1-2-3, right column is 4-5-6.</p>
+ <div class="card"><div class="cell" role="group" aria-label="Braille cell">${[1,2,3,4,5,6].map(n=>`<button class="dot" data-d="${n}" aria-pressed="${sel.has(n)}" aria-label="Dot ${n}">${n}</button>`).join('')}</div>
+ <div class="big" id="res">${sel.size?(cur?cur.toUpperCase():'?'):'—'}</div>
+ <div class="row"><button id="clr">Clear</button><button id="hear">🔊 Say it</button><button id="felt">📳 Feel it</button></div></div>
+ <div class="card"><h2>Practice</h2><div id="q">${target?`<div class="big">Build: ${target.toUpperCase()}</div>`:'Press Start to get a letter.'}</div>
+ <p>Score: ${score}</p><div class="row"><button class="p" id="go">${target?'Check':'Start'}</button><button id="skip">Skip</button></div><button id="hint" style="width:100%;margin-top:8px">Hint</button></div>
+ <h2>Alphabet</h2><div class="grid">${Object.keys(BR).map(k=>`<button data-l="${k}" aria-label="Letter ${k}, dots ${BR[k].split('').join(' ')}"><b>${k.toUpperCase()}</b><span class="mini">${mini(BR[k])}</span></button>`).join('')}</div>`}
+function braille(){
+ document.querySelectorAll('.dot').forEach(b=>b.onclick=()=>{const n=+b.dataset.d;sel.has(n)?sel.delete(n):sel.add(n);buzz(30);render(1)});
+ $('#clr').onclick=()=>{sel.clear();render(1)};
+ const d=()=>[...sel].sort().join('');
+ $('#hear').onclick=()=>{const c=Object.keys(BR).find(k=>BR[k]===d());say(c?`Letter ${c}`:sel.size?'Not a letter':'Empty cell')};
+ $('#felt').onclick=()=>{const p=feel([...sel]);if(!navigator.vibrate)say('Vibration is not supported on this device');else buzz(p)};
+ const next=()=>{target=Object.keys(BR)[Math.random()*26|0];sel.clear();say(`Build letter ${target}`);render(1)};
+ $('#go').onclick=()=>{if(!target)return next();if(d()===BR[target]){score++;say('Correct');buzz([60]);next()}else{say('Try again');buzz([200])}};
+ $('#skip').onclick=next;
+ $('#hint').onclick=()=>target&&say(`Letter ${target} uses dots ${BR[target].split('').join(', ')}`);
+ document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const l=b.dataset.l;sel=new Set(BR[l].split('').map(Number));say(`${l}: dots ${BR[l].split('').join(', ')}`);buzz(feel([...sel]));render(1)})}
+// ---------- Signs
+const ASL={A:'Fist, thumb resting along the side.',B:'Flat hand, fingers up, thumb across palm.',C:'Curve the hand into a C shape.',D:'Index finger up; other fingers touch the thumb.',E:'Fingers bent down, thumb tucked under.',F:'Thumb and index form a circle; other three fingers up.',G:'Index and thumb point sideways, parallel.',H:'Index and middle fingers point sideways together.',I:'Little finger up, rest in a fist.',J:'Little finger up, then draw a J in the air.',K:'Index and middle up in a V, thumb between them.',L:'Thumb and index make an L.',M:'Thumb tucked under three fingers.',N:'Thumb tucked under two fingers.',O:'All fingertips meet to make an O.',P:'Like K, but pointing down.',Q:'Like G, but pointing down.',R:'Index and middle fingers crossed.',S:'Fist with thumb across the front of fingers.',T:'Fist with thumb between index and middle.',U:'Index and middle up, held together.',V:'Index and middle up, spread (peace sign).',W:'Index, middle and ring up, spread.',X:'Index finger hooked, rest in a fist.',Y:'Thumb and little finger out, others folded.',Z:'Index finger draws a Z in the air.'};
+const PH=[['Hello','Open flat hand at the forehead, then move it outward in a small salute.'],['Thank you','Flat fingers touch the chin, then move forward and down toward the person.'],['Please','Flat hand circles on the chest.'],['Help','Fist on top of the other open palm; lift both upward together.'],['Yes','Fist nods up and down like a head nodding.'],['No','Index and middle fingers tap the thumb, like a snapping beak.'],['Sorry','Fist circles on the chest.'],['Water','W handshape taps the chin twice.']];
+let sq=null,ss=0;
+function signView(){return `<h1>Learn Sign Language</h1><p>American Sign Language (ASL) fingerspelling and common phrases, described step by step. Use a mirror or a friend to practice.</p>
+<div class="card"><h2>Quiz</h2><div id="sq">${sq?`<p><b>Which letter?</b><br>${ASL[sq]}</p><div class="row">${opts(sq).map(o=>`<button data-a="${o}">${o}</button>`).join('')}</div>`:'<button class="p" id="sgo" style="width:100%">Start quiz</button>'}</div><p>Score: ${ss}</p></div>
+<h2>Phrases</h2>${PH.map(p=>`<div class="card"><b>${p[0]}</b><br>${p[1]}</div>`).join('')}
+<h2>Fingerspelling A–Z</h2>${Object.entries(ASL).map(([k,v])=>`<div class="card"><b style="font-size:1.4em">${k}</b> ${v}</div>`).join('')}`}
+const opts=c=>{const k=Object.keys(ASL).filter(x=>x!==c).sort(()=>Math.random()-.5).slice(0,3).concat(c);return k.sort(()=>Math.random()-.5)};
+function sign(){const g=$('#sgo');if(g)g.onclick=()=>{sq=Object.keys(ASL)[Math.random()*26|0];render(1)};
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{if(b.dataset.a===sq){ss++;say('Correct');buzz([60])}else{say('Not quite, it was '+sq);buzz([200])}sq=Object.keys(ASL)[Math.random()*26|0];render(1)})}
+// ---------- Assist
+const PAT={caution:[150,100,150],danger:[400,100,400,100,400]};
+let stream,timer,prev,lastSay=0,lvl='ok';
+const MSG={ok:'✔ Path clear',caution:'⚠ CAUTION — something ahead',danger:'⛔ STOP — obstacle very close'};
+function setLvl(l){lvl=l;const b=$('#bn');if(!b)return;b.className='banner '+l;b.textContent=MSG[l];
+ if(l!=='ok'){buzz(PAT[l]);beep(l==='danger'?880:520,l==='danger'?.4:.15);if(Date.now()-lastSay>2500){lastSay=Date.now();say(l==='danger'?'Stop. Obstacle very close.':'Caution. Something ahead.')}}}
+async function startW(){try{stream=await getCam();const v=$('#vid');v.srcObject=stream;await v.play();
+ const c=document.createElement('canvas');c.width=32;c.height=24;const x=c.getContext('2d',{willReadFrequently:true});prev=null;
+ timer=setInterval(()=>{x.drawImage(v,0,0,32,24);const d=x.getImageData(0,0,32,24).data,g=[];for(let i=0;i<d.length;i+=4)g.push((d[i]+d[i+1]+d[i+2])/3);
+  if(prev){let s=0,n=0;for(let y=4;y<20;y++)for(let xx=8;xx<24;xx++){s+=Math.abs(g[y*32+xx]-prev[y*32+xx]);n++}s/=n;const t=Math.max(5,26-2*S.sens);setLvl(s>t*2?'danger':s>t?'caution':'ok')}
+  prev=g},150);$('#wt').textContent='Stop watching';$('#wt').dataset.on=1;say('Watching started')}catch(e){const m=camMsg(e);say(m);$('#err').textContent=m;camStatus()}}
+function stopW(){clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;const w=$('#wt');if(w){w.textContent='Start obstacle watch';w.dataset.on=''}setLvl('ok')}
+const camMsg0=e=>({NotAllowedError:'Camera is blocked. Android: tap the lock icon by the address, then Permissions, Camera, Allow. iPhone: tap aA in Safari, Website Settings, Camera, Allow. Then reload the page.',NotFoundError:'No camera was found on this device.',NotReadableError:'Another app is using the camera. Close it and try again.',SecurityError:'The camera needs a secure https page. Open the app link directly in your browser.'}[e&&e.name]||'Could not open the camera. Open the app link directly in your browser and allow camera access.');
+const camMsg=e=>(window.self!==window.top&&(!e||e.name==='NotAllowedError'||e.name==='SecurityError'))?'This page is running inside another page (an embedded frame), and browsers block the camera there. Host the file on your own https address (for example Netlify Drop) or install the native app.':camMsg0(e);
+async function getCam(){try{return await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){if(e.name==='OverconstrainedError'||e.name==='NotFoundError')return await navigator.mediaDevices.getUserMedia({video:true,audio:false});throw e}}
+async function camStatus(){const el=$('#cst');if(!el)return;let s='unknown';
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){el.textContent='❌ Camera is not supported here, or the page is not secure (https).';return}
+ try{s=(await navigator.permissions.query({name:'camera'})).state}catch(e){}
+ el.textContent={granted:'✔ Camera allowed',denied:'⛔ Camera blocked: see the steps below',prompt:'Camera permission not asked yet',unknown:'Camera permission not asked yet'}[s]}
+let asked=false;
+async function autoCam(){if(!navigator.mediaDevices||asked)return;let s='prompt';try{s=(await navigator.permissions.query({name:'camera'})).state}catch(e){}
+ if(s==='granted'){asked=true;startW()}else if(s==='prompt'){asked=true;askCam()}}
+async function askCam(){try{const s=await getCam();s.getTracks().forEach(t=>t.stop());say('Camera allowed')}catch(e){const m=camMsg(e);say(m);const x=$('#err');if(x)x.textContent=m}camStatus()}
+function assistView(){return `<h1>Daily Assist</h1>
+<div class="card"><h2>Camera access</h2><p id="cst" role="status">Checking…</p><button class="p" id="camb" style="width:100%">📷 Allow camera</button><p>The camera is used only for obstacle watch. Video is processed on your phone and is never recorded or uploaded.</p></div>
+<div class="card"><h2>Obstacle watch (experimental)</h2><div id="bn" class="banner ok" role="status">${MSG.ok}</div>
+<video id="vid" playsinline muted aria-label="Camera view"></video><p id="err" role="alert"></p>
+<button class="p" id="wt" style="width:100%;margin-top:8px">Start obstacle watch</button>
+<label>Sensitivity <input id="sn" type="range" min="1" max="10" value="${S.sens}"></label>
+<div class="row"><button id="t1">Test caution</button><button id="t2">Test danger</button></div>
+<p>Alerts use shape, text and flashing (never red/green only), vibration patterns, a tone and speech. Caution = 2 short buzzes. Danger = 3 long buzzes. Hold the phone upright, camera facing forward.</p></div>
+<div class="card"><h2>Say or show a message</h2><p>Shows it in giant text and speaks it.</p>
+<div class="grid">${['I am deaf','I am blind — please help','Please write it down','Please speak slowly','I need help','Thank you'].map(t=>`<button data-m="${t}">${t}</button>`).join('')}</div></div>`}
+function assist(){camStatus();$('#camb').onclick=askCam;autoCam();$('#wt').onclick=e=>e.currentTarget.dataset.on?stopW():startW();
+ $('#sn').oninput=e=>{S.sens=+e.target.value;save()};$('#t1').onclick=()=>setLvl('caution');$('#t2').onclick=()=>setLvl('danger');
+ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const f=$('#full');f.textContent=b.dataset.m;f.style.display='flex';say(b.dataset.m);f.onclick=()=>f.style.display='none'})}
+// ---------- Settings
+function setView(){const t=(k,l)=>`<label><span>${l}</span><input type="checkbox" data-k="${k}" ${S[k]?'checked':''}></label>`;
+return `<h1>Settings</h1><div class="card">${t('speech','Spoken feedback')}${t('haptic','Vibration')}${t('sound','Sounds')}${t('hc','High contrast')}${t('rm','Reduce flashing/motion')}
+<label>Text size <input id="fs" type="range" min="1" max="1.8" step=".1" value="${S.fs}"></label></div>
+<div class="card"><h2>Good to know</h2><p>Vibration works on Android. iPhones block web vibration, so on iOS alerts use flashing, sound and speech. The camera obstacle watch is a helper, not a safety device: keep using your cane, guide dog or usual aids.</p></div>`}
+function set(){document.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>{S[c.dataset.k]=c.checked;save();apply()});$('#fs').oninput=e=>{S.fs=+e.target.value;save();apply()}}
+// ---------- shell
+const V={braille:[brailleView,braille],sign:[signView,sign],assist:[assistView,assist],set:[setView,set]};
+function render(keep){if(S.tab!=='assist')stopW();const y=$('#m').scrollTop;$('#m').innerHTML=V[S.tab][0]();V[S.tab][1]();if(keep)$('#m').scrollTop=y;
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===S.tab))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;save();render();say(b.textContent.replace(/[^\w ]/g,''))});
+apply();render();
+</script></body></html>
